@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animal Help | Justicia Inmediata</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Leaflet para el Mapa -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<header style="display: flex; justify-content: space-between; align-items: center; padding: 20px 5%;">
+    <a href="index.html" style="text-decoration: none;"><h1><i data-lucide="paw-print"></i> ANIMAL HELP</h1></a>
+    <a href="reportar-seleccion.html" class="btn-back">
+        <i data-lucide="arrow-left"></i>
+        <span>Volver atrás</span>
+    </a>
+</header>
+
+<h1 class="main-title">Sube la foto y los detalles</h1>
+
+<div class="container">
+
+    <!-- Sección de Imagen -->
+    <div class="upload-section glass-panel">
+        <div class="upload-placeholder" onclick="document.getElementById('imagen').click()">
+            <i data-lucide="image-plus"></i>
+            <span>Cargar Foto (desde tu PC/Celular)</span>
+            <input type="file" id="imagen" accept="image/*" style="display: none;" onchange="handleFileSelect(event)">
+        </div>
+        
+        <div id="preview-container">
+            <img id="preview-img" src="" alt="Vista previa">
+        </div>
+
+        <div class="camera-controls">
+            <button class="btn-outline" onclick="openCamera()">
+                <i data-lucide="camera" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 5px;"></i>
+                Tomar Foto
+            </button>
+            <button class="btn-outline" id="remove-img" style="display: none;" onclick="removeImage()">
+                Eliminar Foto
+            </button>
+        </div>
+    </div>
+
+    <!-- Sección de Formulario -->
+    <div class="form-section glass-panel">
+        
+        <div class="form-group">
+            <label>Municipio</label>
+            <select id="municipio">
+                <option value="" disabled selected>Selecciona un municipio</option>
+                <option value="El Alto">El Alto</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Descripción del hecho</label>
+            <textarea id="descripcion" placeholder="Describe lo sucedido detalladamente..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label><i data-lucide="phone"></i> N° de Teléfono (Opcional)</label>
+            <input type="tel" id="telefono" placeholder="Ej: 71234567 o 22841234">
+        </div>
+
+        <div class="form-group">
+            <label><i data-lucide="map"></i> Ubicación del Incidente</label>
+            
+            <div class="location-tabs">
+                <button type="button" class="tab-btn active" onclick="switchLocationMode('auto')" id="tab-auto">Mi GPS Actual</button>
+                <button type="button" class="tab-btn" onclick="switchLocationMode('manual')" id="tab-manual">Manual / Otro Lugar</button>
+            </div>
+
+            <!-- Opción Automática -->
+            <div id="location-auto-panel">
+                <button type="button" class="btn-outline" onclick="obtenerUbicacion()" id="btn-location" style="width: 100%;">
+                    <i data-lucide="navigation"></i> Obtener Ubicación Actual
+                </button>
+                <p id="location-status" style="font-size: 0.8rem; color: var(--accent-primary); margin-top: 10px; display: none; text-align: center;">
+                    ✓ Ubicación capturada con éxito
+                </p>
+            </div>
+
+            <!-- Opción Manual -->
+            <div id="location-manual-panel" style="display: none;">
+                <p style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 10px;">Haz clic en el mapa para marcar el lugar exacto:</p>
+                <div id="map" style="height: 300px; border-radius: 20px; border: 1px solid var(--glass-border);"></div>
+            </div>
+
+            <input type="hidden" id="ubicacion-link">
+        </div>
+
+        <button class="btn-primary" onclick="guardarDenuncia()">Enviar denuncia</button>
+        
+    </div>
+
+</div>
+
+<!-- Modal para Cámara -->
+<div id="camera-modal">
+
+    <video id="video" autoplay playsinline></video>
+    <div class="modal-btns">
+        <button class="btn-primary" onclick="takeSnapshot()">Capturar</button>
+        <button class="btn-outline" onclick="closeCamera()" style="background: white; color: black;">Cancelar</button>
+    </div>
+    <canvas id="canvas" style="display:none;"></canvas>
+</div>
+
+    <!-- MODAL DE ÉXITO -->
+    <div id="modal-success" class="modal-admin-detail" style="display: none; z-index: 3000;">
+        <div class="glass-panel modal-content-admin" style="max-width: 400px; text-align: center; border: 1px solid rgba(0, 255, 136, 0.2);">
+            <div style="background: rgba(0, 255, 136, 0.1); padding: 20px; border-radius: 50%; width: 80px; height: 80px; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center;">
+                <i data-lucide="check-circle" style="color: var(--accent-primary); width: 50px; height: 50px;"></i>
+            </div>
+            <h2 style="color: var(--accent-primary); margin-bottom: 10px;">¡Reporte Enviado!</h2>
+            <p style="color: var(--text-dim); margin-bottom: 15px;">Gracias por tu valentía. Tu denuncia ha sido registrada con éxito.</p>
+            
+            <div class="tracking-code-display">
+                <h4>CÓDIGO DE SEGUIMIENTO:</h4>
+                <div id="display-tracking-code" class="tracking-code-value">---</div>
+                <p style="font-size: 0.75rem; color: var(--accent-primary); margin-top: 10px; font-weight: 700;">Guarda este código para consultar el estado de tu caso.</p>
+            </div>
+
+            <button class="btn-primary" onclick="cerrarSuccess()" style="width: 100%;">Entendido</button>
+        </div>
+    </div>
+
+    <!-- MODAL DE VERIFICACIÓN / DETECCIÓN DE IA -->
+    <div id="modal-verificacion" class="modal-admin-detail" style="display: none; z-index: 2500;">
+        <div class="glass-panel modal-content-admin" style="max-width: 500px; padding: 30px; border: 1px solid var(--accent-primary); margin: auto;">
+            
+            <!-- Vista de Escaneo / Loading -->
+            <div id="panel-escaneo" style="display: block; text-align: center;">
+                <h2 style="color: var(--accent-primary); margin-bottom: 20px;">Analizando Evidencia</h2>
+                
+                <div style="position: relative; width: 180px; height: 180px; margin: 0 auto 25px; border-radius: 20px; overflow: hidden; border: 2px solid var(--accent-primary); box-shadow: 0 0 30px rgba(255, 95, 0, 0.2);">
+                    <img id="scan-thumbnail" src="" style="width: 100%; height: 100%; object-fit: cover;">
+                    <!-- Línea de escaneo láser -->
+                    <div class="scan-line" style="position: absolute; left: 0; right: 0; height: 4px; background: var(--accent-primary); box-shadow: 0 0 10px var(--accent-primary), 0 0 20px var(--accent-primary); animation: scanning 2s linear infinite;"></div>
+                </div>
+
+                <div style="text-align: left; background: rgba(255, 255, 255, 0.05); padding: 15px; border-radius: 12px; border: 1px solid var(--glass-border); font-family: monospace; font-size: 0.8rem; line-height: 1.6; max-height: 120px; overflow-y: hidden;">
+                    <div id="scan-log-1" style="color: var(--text-dim);">[ ] Inicializando módulo de autenticidad...</div>
+                    <div id="scan-log-2" style="color: var(--text-dim); display: none;">[ ] Leyendo metadatos EXIF de la imagen...</div>
+                    <div id="scan-log-3" style="color: var(--text-dim); display: none;">[ ] Buscando firmas de renderizadores IA...</div>
+                    <div id="scan-log-4" style="color: var(--text-dim); display: none;">[ ] Validando coherencia geográfica del GPS...</div>
+                </div>
+
+                <p style="margin-top: 20px; color: var(--text-dim); font-size: 0.9rem;">Por favor, espera un momento mientras procesamos la imagen con nuestro validador...</p>
+            </div>
+
+            <!-- Panel de Resultado A: Todo Correcto -->
+            <div id="panel-resultado-ok" style="display: none; text-align: center;">
+                <div style="background: rgba(34, 197, 94, 0.1); padding: 15px; border-radius: 50%; width: 70px; height: 70px; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center;">
+                    <i data-lucide="shield-check" style="color: #22c55e; width: 45px; height: 45px;"></i>
+                </div>
+                <h3 style="color: #22c55e; margin-bottom: 5px; font-weight: 800;">Evidencia Validada</h3>
+                <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 20px;">Probabilidad de Imagen Real: <strong style="color: #22c55e;">97.2%</strong> (No se detectó IA)</p>
+                
+                <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid #f59e0b; padding: 15px; border-radius: 16px; margin-bottom: 20px; text-align: left;">
+                    <h4 style="color: #f59e0b; margin-top: 0; margin-bottom: 8px; font-size: 0.85rem; display: flex; align-items: center; gap: 6px; font-weight: 700;">
+                        <i data-lucide="alert-triangle" style="width: 16px; height: 16px;"></i> ADVERTENCIA LEGAL Y DECLARACIÓN JURADA
+                    </h4>
+                    <p style="font-size: 0.75rem; color: var(--text-dim); line-height: 1.4; margin: 0;">
+                        De conformidad con la Ley N° 700 de Protección Animal y el Código Penal, declarar falsamente o adjuntar evidencias manipuladas/generadas con IA para inducir al error constituye un delito. <strong>ALERTA: Si la imagen contiene Inteligencia Artificial o la denuncia es falsa, usted será reportado de inmediato ante las autoridades competentes, asumiendo la responsabilidad legal que pueda conllevar eso.</strong>
+                    </p>
+                </div>
+
+                <div style="text-align: left; margin-bottom: 20px;">
+                    <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 0.85rem; color: var(--text-main); font-weight: 600;">
+                        <input type="checkbox" id="chk-juramento" style="margin-top: 3px; cursor: pointer;" onchange="toggleConfirmButton()">
+                        <span>Declaro bajo juramento que los hechos e imagen reportados son reales y verídicos, y asumo la responsabilidad legal.</span>
+                    </label>
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn-outline" onclick="cancelarVerificacion()" style="flex: 1; padding: 12px; font-size: 0.9rem; justify-content: center; height: auto;">Cancelar</button>
+                    <button id="btn-confirmar-envio" class="btn-primary" onclick="confirmarYGuardar()" style="flex: 1; padding: 12px; font-size: 0.9rem; opacity: 0.5; height: auto;" disabled>Enviar Reporte</button>
+                </div>
+            </div>
+
+            <!-- Panel de Resultado B: SOSPECHA DE IA / FALSEDAD -->
+            <div id="panel-resultado-sospechoso" style="display: none; text-align: center;">
+                <div style="background: rgba(239, 68, 68, 0.1); padding: 15px; border-radius: 50%; width: 70px; height: 70px; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center;">
+                    <i data-lucide="alert-octagon" style="color: #ef4444; width: 45px; height: 45px;"></i>
+                </div>
+                <h3 style="color: #ef4444; margin-bottom: 5px; font-weight: 800;">ANOMALÍA DETECTADA</h3>
+                <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 20px;">Sospecha de Falsedad/IA: <strong style="color: #ef4444;">99.4% (ALTA)</strong></p>
+                
+                <div style="background: rgba(239, 68, 68, 0.05); border: 2px solid #ef4444; padding: 18px; border-radius: 16px; margin-bottom: 25px; text-align: left; box-shadow: 0 0 15px rgba(239, 68, 68, 0.1);">
+                    <h4 style="color: #ef4444; margin-top: 0; margin-bottom: 8px; font-size: 0.85rem; display: flex; align-items: center; gap: 6px; font-weight: 700;">
+                        <i data-lucide="shield-alert" style="width: 16px; height: 16px;"></i> PROCESAMIENTO LEGAL DE OFICIO
+                    </h4>
+                    <p style="font-size: 0.78rem; color: var(--text-dim); line-height: 1.5; margin: 0; font-weight: 500;">
+                        <strong>¡ATENCIÓN!</strong> Se han detectado firmas o metadatos correspondientes a Inteligencia Artificial o simulación de hechos falsos.
+                        <br><br>
+                        <strong>ALERTA: Si la imagen contiene Inteligencia Artificial o la denuncia es falsa, usted será reportado de inmediato ante las autoridades competentes, asumiendo la responsabilidad legal que pueda conllevar eso.</strong> Sus datos de conexión (IP, ubicación GPS e información de dispositivo) y la denuncia serán remitidos de oficio a la Fiscalía General del Estado para su investigación por obstrucción a la justicia.
+                    </p>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <button class="btn-primary" onclick="cancelarVerificacion()" style="background: #ef4444; color: white; width: 100%; box-shadow: 0 4px 15px rgba(239,68,68,0.3); font-weight: 800; padding: 14px; height: auto;">
+                        DESISTIR DEL ENVÍO (Recomendado)
+                    </button>
+                    <button class="btn-outline" onclick="confirmarYGuardarSospechoso()" style="border-color: #ef4444; color: #ef4444; background: transparent; font-size: 0.8rem; padding: 8px; justify-content: center; opacity: 0.7; height: auto;">
+                        Entiendo la pena criminal y deseo enviar de todos modos
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script type="module" src="script.js"></script>
+
+<script>
+    // Inicializar iconos de Lucide
+    lucide.createIcons();
+</script>
+</body>
+</html>
